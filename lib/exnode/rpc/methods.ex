@@ -1,8 +1,9 @@
 defmodule Exnode.RPC.Methods do
   @moduledoc """
-  Core-compatible JSON-RPC methods (a subset), with Core v32.1's result
-  shapes, field order and error codes/messages: rpc/blockchain.cpp,
+  Core-inspired JSON-RPC methods (a subset), using Core v32.1's result shapes,
+  field order and error codes/messages as baselines: rpc/blockchain.cpp,
   rpc/rawtransaction.cpp, rpc/mempool.cpp, rpc/net.cpp, core_io.cpp.
+  Exnode-specific values, errors, and local limits remain possible.
 
   `ctx` holds the node's process names and chain params. Each method returns
   `{:ok, json}` or `{:error, code, message}`.

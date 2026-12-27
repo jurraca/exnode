@@ -6,8 +6,10 @@ defmodule Exnode.RPC.Server do
     `__cookie__`, written at startup) or `rpcuser` / `rpcpassword`.
   * Single requests and batches. JSON-RPC 2.0 requests (`"jsonrpc": "2.0"`)
     get 2.0 replies; legacy ones get `{"result", "error", "id"}`.
-  * Legacy errors use Core's HTTP statuses: 404 for unknown methods, 400 for
-    invalid requests, 500 for other errors. 2.0 replies are always 200.
+  * Legacy method errors use Core's HTTP statuses: 404 for unknown methods,
+    400 for invalid requests, 500 for other errors. Successful and
+    method-execution 2.0 replies use 200; request and transport rejections can
+    use other statuses.
   * Named parameters map to positional ones by Core's argument names.
   * Batches are limited to 1,000 requests (local resource limit); an
     oversize batch is rejected in full before any method executes.

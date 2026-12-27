@@ -38,9 +38,11 @@ revalidate history already stored in the datadir. See
 
 ## RPC and REST interfaces
 
-JSON-RPC implements a subset of Core v32.1 methods with Core's result shapes,
-field order, and error codes/messages. The REST service implements an
-Esplora-style subset built on the archive, scripthash index, and mempool. See the
-[JSON-RPC](reference/rpc.md) and [REST](reference/rest.md) references for their
-authentication and exposure contracts, and the linked modules for method and
-route details.
+JSON-RPC implements a Core v32.1-inspired subset. Implementations use Core's
+result shapes, field order, and error codes as baselines, but exnode-specific
+values, errors, and local limits remain possible. Local differences include a
+1,000-request batch cap and unsupported `addr-fetch` connections. The REST
+service implements an Esplora-style subset built on the archive, scripthash
+index, and mempool. See the [JSON-RPC](reference/rpc.md) and
+[REST](reference/rest.md) references for their method and route surfaces,
+authentication, and exposure contracts.
