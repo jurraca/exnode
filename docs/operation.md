@@ -39,6 +39,17 @@ best header are under 30 days, unless it has failed or its witness data was
 pruned. Never-connected forks are not served, and this exception does not
 change `getheaders` responses.
 
+## Transaction relay under load
+
+Direct peer submissions on the asynchronous relay path get bounded retries only
+when verification gives no verdict because of a verification backlog
+(`mempool busy`) or a changed tip (`tip-changed`). `mempool busy` does not mean
+the mempool's size limit was reached. Retries are driven by relay ticks and
+connected-block updates, not by an elapsed-time guarantee; other errors follow
+their normal acceptance or rejection paths. Retry exhaustion completes the
+pending submission without caching a recent rejection. Pass bounds and queue
+ordering are documented in `Exnode.P2P.TxRelay`.
+
 ## Crash recovery and storage faults
 
 After a crash or power loss, the node refuses to open a dirty store directly.

@@ -19,12 +19,16 @@ defmodule Exnode.P2P.TxRelay do
     in the orphanage from the same peer is tried as a 1p1c package
     (`Find1P1CPackage`). Other rejections go in the recent-rejects filter
     (wtxid; also txid for non-standard inputs with a witness).
-  * The mempool may give no verdict on a tx: it is full of pending checks, or
-    a block connected meanwhile. Core has no such case (it validates under
-    `cs_main`), and the peer will not send the tx again, so a `submit_tx/4` tx
-    is kept and submitted again after the next block update and on ticks, up to
-    `@max_tx_passes` times. The peer's credit stays held, which
-    bounds the waiting txs per peer; they go when the peer disconnects.
+  * The asynchronous mempool may give no verdict because verification is
+    backlogged (`mempool busy`, not the pool's size limit) or the tip changed
+    (`tip-changed`). Only these two results enter this retry loop for
+    `submit_tx/4`, on ticks (`@tick_ms`, 100 ms by default) and connected-block
+    updates, for at most `@max_tx_passes` passes (20); this is not a wall-clock
+    guarantee. Peer credit stays held while queued; exhaustion releases it
+    without adding a recent rejection, and disconnect drops queued retries. Other
+    errors follow their normal acceptance/rejection paths. A no-verdict 1p1c
+    result retries the parent while leaving the child orphaned for later package
+    reconstruction.
   * Recent rejects reset on every tip change. Recently confirmed txs are
     remembered until a disconnect.
 
@@ -73,10 +77,9 @@ defmodule Exnode.P2P.TxRelay do
   @max_orphan_in_flight 4
 
   @transient ["mempool busy", "tip-changed", "script-check-crashed"]
-  # Those worth submitting again: a tx that crashed its script check would
-  # likely crash it again.
+  # Retry only no-verdict results; a script-check crash would likely recur.
   @no_verdict ["mempool busy", "tip-changed"]
-  # Passes over `tx_retry` before a tx is given up (2 s of ticks).
+  # Bounded passes over `tx_retry`; tick scheduling is not a time guarantee.
   @max_tx_passes 20
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
