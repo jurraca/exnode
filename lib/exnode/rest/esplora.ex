@@ -34,8 +34,8 @@ defmodule Exnode.REST.Esplora do
   holding only the outputs unspent so far and answering 400 past 500 of
   them (electrs' `--utxos-limit`; `:utxos_limit` in the context) or past
   `:utxos_scan_limit` history rows, and `/txs` pages read only their rows
-  (a reverse seek from the last seen tx). The block endpoints rebuild the
-  block from the archive, at most two at a time (`:block_budget`).
+  (a reverse seek from the last seen tx). Routes that reconstruct full blocks
+  read them from the archive, at most two at a time (`:block_budget`).
   """
   use Plug.Router, copy_opts_to_assign: :opts
 

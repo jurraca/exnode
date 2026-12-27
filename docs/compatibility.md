@@ -38,11 +38,21 @@ revalidate history already stored in the datadir. See
 
 ## RPC and REST interfaces
 
+### JSON-RPC
+
 JSON-RPC implements a Core v32.1-inspired subset. Implementations use Core's
 result shapes, field order, and error codes as baselines, but exnode-specific
 values, errors, and local limits remain possible. Local differences include a
-1,000-request batch cap and unsupported `addr-fetch` connections. The REST
-service implements an Esplora-style subset built on the archive, scripthash
-index, and mempool. See the [JSON-RPC](reference/rpc.md) and
-[REST](reference/rest.md) references for their method and route surfaces,
-authentication, and exposure contracts.
+1,000-request batch cap and unsupported `addr-fetch` connections. See the
+[JSON-RPC reference](reference/rpc.md) for the method surface, authentication,
+and restrictions.
+
+### REST
+
+The REST service is an Esplora-style subset, not the complete Blockstream
+Esplora or electrs API. Every `/address` and `/scripthash` route requires
+`--indexscripthash`; block, transaction, mempool, and fee routes do not.
+`/fee-estimates` returns `{}` because exnode has no fee estimator. Address
+responses can reflect the index tip while it is catching up or rewinding. See
+the [REST reference](reference/rest.md) for routes, index readiness, and
+exposure constraints.

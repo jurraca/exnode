@@ -25,9 +25,12 @@ A packaged release built as described in [Installation](installation.md) uses
 opens `~/exnode/mainnet/index` and `~/exnode/mainnet/archive`. Starting with the
 same datadir resumes the existing chain.
 
-Add `--indexscripthash` when address history is needed; it catches up from
-committed archive data. See [Operation](operation.md) for index readiness and
-recovery behavior.
+Every `/address` and `/scripthash` REST route, including stats, history, and
+UTXO routes, requires `--indexscripthash`. Block, transaction, mempool, and fee
+routes do not. The index catches up from committed archive data, and a
+successful address response does not prove that it has reached the chain tip.
+See [REST](reference/rest.md) and [Operation](operation.md) for index readiness
+and recovery behavior.
 
 ## Validation and startup options
 
@@ -35,5 +38,6 @@ Assumevalid skips eligible historical script checks while retaining non-script
 checks. `--assumevalid 0` checks every script as blocks are validated; it does
 not retroactively revalidate history already stored in the datadir.
 
-`mix help exnode.node` lists all options. The [command-line reference](reference/cli.md)
-collects the common startup, storage, networking, and service flags.
+`mix help exnode.node` provides command help. The
+[command-line reference](reference/cli.md) collects supported startup, storage,
+networking, and service flags; test-only and unresolved switches are omitted.
