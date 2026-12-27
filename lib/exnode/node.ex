@@ -6,7 +6,7 @@ defmodule Exnode.Node do
       Node (rest_for_one)
       ├─ Shadow.Monitor (optional)
       ├─ Headers
-      ├─ ScriptExec (the shared native script executor)
+      ├─ ScriptExec (the shared bounded script executor)
       ├─ ChainState
       ├─ Relay (rest_for_one): MempoolVerify (Task.Supervisor), Mempool, TxRelay
       ├─ P2P (rest_for_one): Book (AddrMan), BanMan, SyncState, BlockDownload,
@@ -68,8 +68,8 @@ defmodule Exnode.Node do
     * `:chain_state_min_bin_vheap`: the chain state's minimum binary virtual
       heap in words (default `Exnode.Chain.State.default_min_bin_vheap_size/0`;
       `nil`: the VM default)
-    * `:script_workers`: native script jobs run at once by the node's executor,
-      blocks and mempool together (default `ScriptExec.default_workers/0`)
+    * `:script_workers`: script jobs run at once by the node's executor, blocks
+      and mempool together (default `ScriptExec.default_workers/0`)
     * `:script_engine`: module implementing `Exnode.ScriptEngine` (default
       `Exnode.ScriptEngine.default/0`, which defaults to `Exnode.Kernel`)
     * `:rpc_port`: serve JSON-RPC on this port (default: off); cookie auth via
@@ -551,9 +551,9 @@ defmodule Exnode.Node do
     # First, so it stops last: opens RocksDB in init/1, publishes it in the
     # per-node Handles ETS table, and on terminate erases published handles
     # and closes the store after all its users.
-    # ScriptExec's worker fence key is intentionally omitted: it holds only
-    # PIDs (no %KV{} ref) and must survive a Node.Runtime crash/restart so the
-    # restarted ScriptExec still awaits any lingering dirty-NIF workers.
+    # ScriptExec's worker-list key is intentionally omitted: it holds only
+    # PIDs (no %KV{} ref) and survives a Node.Runtime crash/restart so the
+    # restarted ScriptExec can await workers recorded there.
     cleanup_keys = [
       {Exnode.Chain.Headers, n.headers},
       {Exnode.Chain.State, n.chain_state},
@@ -595,8 +595,8 @@ defmodule Exnode.Node do
            node_name: name,
            now: fn -> Exnode.Clock.now(clock) end},
           # Before the chain state (rest_for_one): an executor restart
-          # restarts it, and the executor waits for its old workers' native
-          # calls before taking new work (ScriptExec moduledoc).
+          # restarts it. The executor waits for old workers recorded by
+          # Runtime before taking new work (ScriptExec moduledoc).
           {Exnode.Validation.ScriptExec,
            name: n.script_exec, workers: Keyword.get(opts, :script_workers), engine: script_engine},
           {

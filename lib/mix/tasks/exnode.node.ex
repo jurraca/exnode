@@ -17,8 +17,9 @@ defmodule Mix.Tasks.Exnode.Node do
   and RocksDB `SstFileWriter` / `IngestExternalFile` on a fresh datadir, then
   automatic handover to `Exnode.Node` for `M + 1 .. tip`; requires
   `--sync-mode milestone` and `--milestone`, incompatible with `--shadow`),
-  `--script-engine kernel|bitcoin-script|libbitcoin-system` (default `kernel`;
-  the last needs its optional library, see the Installation guide),
+  `--script-engine kernel|bitcoin-script|libbitcoin-system` (default `kernel`
+  unless application configuration selects an engine; an explicit CLI selection
+  wins; the last needs its optional library, see the Installation guide),
   `--shadow` (cross-check every verdict with Core's engine),
   `--no-halt-on-divergence`.
 

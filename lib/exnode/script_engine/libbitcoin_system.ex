@@ -9,18 +9,18 @@ defmodule Exnode.ScriptEngine.LibbitcoinSystem do
   `config :exnode, script_engine: Exnode.ScriptEngine.LibbitcoinSystem`.
 
   The NIF is optional: `make libbitcoin` builds the library and the next
-  `mix compile` the NIF (README "libbitcoin-system script engine"). Without it
-  `available?/0` is false and a node refuses to start with this engine.
+  `mix compile` the NIF (see the Installation guide's "Optional libbitcoin-system
+  script engine" section). Without it `available?/0` is false and a node refuses
+  to start with this engine.
 
-  The arguments and results match `Exnode.Kernel`: `flags` is the
-  `Exnode.Kernel.flags/0` bitfield (the NIF translates it to libbitcoin's
-  rules) and the same argument errors are returned (`:unsupported_flags`,
+  `flags` uses the `Exnode.Kernel.flags/0` bitfield, which the NIF translates
+  to libbitcoin's rules. Argument errors include `:unsupported_flags`,
   `:bad_spent_outputs`, `:bad_tx`, `:input_count_mismatch`, and per input
-  `{:error, :invalid_flags_combination}` for WITNESS without P2SH).
+  `{:error, :invalid_flags_combination}` for WITNESS without P2SH.
 
-  Only a script failure is `:invalid`. libbitcoin's errors about the call
-  itself are a local `{:error, reason}` for that input, so they quarantine a
-  block instead of invalidating it.
+  Local call errors returned by the adapter are distinct from `:invalid`
+  script failures. During block validation, local errors quarantine the block
+  instead of invalidating its header.
   """
 
   @behaviour Exnode.ScriptEngine

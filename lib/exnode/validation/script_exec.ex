@@ -1,17 +1,19 @@
 defmodule Exnode.Validation.ScriptExec do
   @moduledoc """
-  The node's shared, bounded executor for native script work (the role of
-  Core's `CCheckQueue` worker threads, shared by every block in flight and
-  by the mempool).
+  The node's shared, bounded executor for script work (the role of Core's
+  `CCheckQueue` worker threads, shared by every block in flight and by the
+  mempool), using the configured `Exnode.ScriptEngine`.
 
   **Capacity.** A fixed set of `workers` stable processes, each running one
-  native job at a time: a job is a chunk of a block's txs
-  (`Scripts.check_chunk/2`, one kernel NIF call per tx) or one mempool tx
-  (`verify/4`). So at most `workers` kernel calls issued through the
-  executor run at once, whatever the number of blocks in flight or callers.
-  Default `default_workers/0`: `max(1, min(dirty_cpu_schedulers_online,
-  schedulers_online - 1))`, a starting point to tune, not a measured optimum
-  (`:script_workers` node option).
+  job at a time: a job is a chunk of a block's txs (`Scripts.check_chunk/3`)
+  or one mempool tx (`verify/4`). The executor dispatches at most `workers`
+  jobs concurrently, whatever the number of blocks in flight or callers.
+  Default `default_workers/0` reserves dirty-CPU headroom for
+  other native work: `reserve` is 1 below six dirty CPU schedulers and
+  `max(2, div(dirty, 6))` otherwise, then workers are
+  `max(1, min(dirty - reserve, max(1, schedulers_online - 1)))`. This is a
+  starting point to tune, not a measured optimum (`:script_workers` node
+  option).
 
   **Order.** Block jobs run by priority (`prio`, lowest first): the chain
   state gives the oldest unretired block the lowest, so the head of its
@@ -20,39 +22,37 @@ defmodule Exnode.Validation.ScriptExec do
   `other_reserve` workers (default 1) ahead of block jobs; with no block work
   they may use every worker.
 
-  **Permit lifetime.** A worker's permit is released only when the worker
-  itself reports that its native call returned. Killing a process does not
-  stop a dirty NIF it is running, and its `:DOWN`/`EXIT` arrives *before*
-  the native call returns (measured: a killed caller's DOWN came after 102
-  ms of a 1,000 ms dirty job, and 24 killed callers kept every dirty CPU
-  scheduler busy for another ~1.3 s). So:
-  * a cancelled job still holds its worker until the native call returns;
+  **Permit lifetime.** During normal completion, a worker's permit is
+  released only when the worker itself reports that its job returned. Killing
+  a process does not stop a dirty NIF it is running, and its `:DOWN`/`EXIT`
+  arrives *before* the native call returns (measured: a killed caller's DOWN
+  came after 102 ms of a 1,000 ms dirty job, and 24 killed callers kept every
+  dirty CPU scheduler busy for another ~1.3 s). So:
+  * a cancelled job still holds its worker until the running call returns;
     queued jobs of a cancelled group are dropped, a running one's result is
     discarded;
-  * a worker that dies while running a job is NOT replaced (its native call
-    may still be running): capacity drops by one, logged as `lost`; one
-    that dies idle is replaced (no native work was running);
+  * a worker that dies while running a job is NOT replaced (a native call may
+    still be running): capacity drops by one, logged as `lost`; one that dies
+    idle is replaced (no job was running);
   * workers trap exits, so the executor's own death (crash, or a supervisor
-    kill after the shutdown timeout) does not interrupt a native call: each
-    worker finishes its job, then sees the exit and leaves. A restarted
-    executor with the same name first waits for the previous executor's
-    workers to exit (their pids are kept in `Exnode.Node.Runtime`), so a
-    restart never adds capacity while old native work still runs;
-  * `terminate/2` (normal shutdown) asks every worker to stop after its
-    current job and waits for all of them.
-  The one gap: a worker killed with `:kill` mid-job is gone while its
-  native call continues; the slot is then retired rather than reused.
+    kill after the shutdown timeout) does not interrupt a job already running:
+    each worker finishes its job, then sees the exit and leaves. A restarted
+    executor with the same name first waits for any previous executor workers
+    recorded in `Exnode.Node.Runtime`;
+  * `terminate/2` (normal shutdown) asks every registered worker to stop after
+    its current job and waits for all of them.
 
   **Results.** Block jobs are asynchronous: `submit/2` returns at once and
   the outcome arrives as `{:script_exec, tag, outcome, stats}` in the owner's
   mailbox, where `outcome` is `:ok | {:invalid, r} | {:local, r} |
-  {:crash, error, stack}` and `stats` the worker's `%{native_us, txs}`.
-  The executor never calls its owners, so no call cycle exists. Owners are
-  monitored: an owner's death cancels its queued jobs.
+  {:crash, error, stack}` and `stats` contains the worker's elapsed
+  microseconds and transaction count (`%{native_us, txs}`). The executor never
+  calls its owners, so no call cycle exists. Owners are monitored: an owner's
+  death cancels its queued jobs.
 
-  Per node (`Exnode.Node` starts one before the chain state, passed by
-  name); a chain state started without one starts a private executor.
-  Instances are independent: several nodes in one VM do not share a cap.
+  Per node (`Exnode.Node` starts one before the chain state, passed by name);
+  a chain state started without one starts a private executor. Instances are
+  independent: several nodes in one VM do not share a cap.
   """
   use GenServer
   require Logger
@@ -79,7 +79,7 @@ defmodule Exnode.Validation.ScriptExec do
     %{
       id: Keyword.get(opts, :id, __MODULE__),
       start: {__MODULE__, :start_link, [opts]},
-      # Waits for running native calls to return (bounded by one job each).
+      # Allows one running job per worker to return during shutdown.
       shutdown: 60_000
     }
   end
@@ -93,8 +93,9 @@ defmodule Exnode.Validation.ScriptExec do
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
 
   @doc """
-  An executor private to `owner` (unlinked): it stops, with `{:shutdown,
-  :owner_down}`, when the owner goes, after its running native calls return.
+  An executor private to `owner` (unlinked): it stops with
+  `{:shutdown, :owner_down}` when the owner goes. Normal shutdown asks
+  registered workers to finish their current jobs.
   """
   def start_private(owner, opts),
     do: GenServer.start(__MODULE__, Keyword.put(opts, :owner, owner))
@@ -112,19 +113,19 @@ defmodule Exnode.Validation.ScriptExec do
     do: GenServer.cast(exec, {:cancel, self(), groups})
 
   @doc """
-  One tx, synchronously (the mempool's script check): the
-  `Exnode.Kernel.verify_tx_all/3` result, run on an executor worker. Waits
-  with no timeout (bounded by the queue and one native call).
+  One tx, synchronously (the mempool's script check): the configured engine's
+  `verify_tx_all/3` result, run on an executor worker. Waits with no timeout
+  (bounded by the queue and one engine call).
   """
   def verify(exec, raw, spent, flags) do
     case GenServer.call(exec, {:verify, raw, spent, flags}, :infinity) do
-      # The direct kernel call would have raised in the caller: so does this.
+      # Re-raise an engine crash in the caller.
       {:executor_crash, error} -> exit({:script_check_crashed, error})
       result -> result
     end
   end
 
-  @doc "Counters and occupancy: workers, running, queued, high-water marks, done, native time."
+  @doc "Counters and occupancy: workers, running, queued, high-water marks, done, worker time."
   def stats(exec), do: GenServer.call(exec, :stats, 5_000)
 
   # --- server ------------------------------------------------------------------
@@ -133,7 +134,7 @@ defmodule Exnode.Validation.ScriptExec do
   def init(opts) do
     Process.flag(:trap_exit, true)
     name = opts[:name]
-    # Fence: the previous executor's workers finish their native jobs first.
+    # Wait for previously registered workers before starting replacements.
     if name, do: await_old_workers(Runtime.get_handle({__MODULE__, :workers, name}, []))
     n = Keyword.get(opts, :workers) || default_workers()
     engine = Keyword.get(opts, :engine) || ScriptEngine.default()
@@ -326,7 +327,7 @@ defmodule Exnode.Validation.ScriptExec do
 
     st =
       if job_id do
-        # Its native call may still be running: the slot is retired, not reused.
+        # A native call may still be running: the slot is retired, not reused.
         Logger.error(
           "script executor: worker died running a job (#{inspect(reason)}); capacity now #{map_size(workers)}"
         )
@@ -334,7 +335,7 @@ defmodule Exnode.Validation.ScriptExec do
         st = update_in(st.stats.lost, &(&1 + 1))
         finish(st, job_id, {:crash, {:exit, {:worker_exit, reason}}, []}, %{native_us: 0, txs: 0})
       else
-        # Died idle: no native work was running, so a replacement adds no overlap.
+        # Died idle: no job was running, so a replacement adds no overlap.
         w2 = spawn_worker(self(), st.run)
         %{st | workers: Map.put(st.workers, w2, nil), idle: [w2 | st.idle]}
       end
@@ -355,7 +356,7 @@ defmodule Exnode.Validation.ScriptExec do
 
   @impl true
   def terminate(_reason, st) do
-    # Each worker leaves after its current native call; wait for all.
+    # Each registered worker leaves after its current job; wait for them.
     for w <- Map.keys(st.workers), do: send(w, :stop)
 
     for w <- Map.keys(st.workers) do
@@ -363,8 +364,8 @@ defmodule Exnode.Validation.ScriptExec do
       receive do: ({:DOWN, ^ref, _, _, _} -> :ok)
     end
 
-    # Only erase the fence once every worker has exited; a crash or shutdown
-    # timeout skips this so the restarted executor still awaits lingering work.
+    # Erase the published worker list only after every registered worker has
+    # exited. If termination is skipped, the list remains for a restart to inspect.
     if st.name, do: Runtime.delete_handle({__MODULE__, :workers, st.name})
     :ok
   end

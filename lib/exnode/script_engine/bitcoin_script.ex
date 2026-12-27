@@ -8,18 +8,17 @@ defmodule Exnode.ScriptEngine.BitcoinScript do
   `script_engine: Exnode.ScriptEngine.BitcoinScript`, or
   `config :exnode, script_engine: Exnode.ScriptEngine.BitcoinScript`.
 
-  The arguments and results match `Exnode.Kernel`: `flags` is the
-  `Exnode.Kernel.flags/0` bitfield (translated by name, since the two
-  libraries number their flags differently) and the same argument errors are
-  returned (`:unsupported_flags`, `:bad_spent_outputs`, `:bad_tx`,
+  `flags` uses the `Exnode.Kernel.flags/0` bitfield, translated by name since
+  the two libraries number their flags differently. Argument errors include
+  `:unsupported_flags`, `:bad_spent_outputs`, `:bad_tx`,
   `:input_count_mismatch`, and per input `{:error, :invalid_flags_combination}`
-  for WITNESS without P2SH).
+  for WITNESS without P2SH.
 
-  Only a script failure reported by the interpreter is `:invalid`. A verifier
-  context error or an exception is a local `{:error, reason}` for that input,
-  so a fault in this engine quarantines a block instead of invalidating it.
-  Negative spent amounts and bytes after the transaction, which the kernel
-  accepts, are `:bad_spent_outputs` and `:bad_tx` here.
+  Verifier context errors and exceptions are mapped to local
+  `{:error, reason}` results. During block validation, those local errors
+  quarantine the block instead of invalidating its header. Negative spent
+  amounts and bytes after the transaction, which the kernel accepts, are
+  `:bad_spent_outputs` and `:bad_tx` here.
   """
 
   @behaviour Exnode.ScriptEngine

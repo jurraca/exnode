@@ -3,21 +3,22 @@ defmodule Exnode.Validation.Scripts do
   Block script verification. Core v32.1 `CheckInputScripts` / `CScriptCheck`,
   executed by the configured `Exnode.ScriptEngine` (`Exnode.Kernel` by default).
 
-  Every non-coinbase tx of a block is checked with the block's flags, one
-  kernel NIF call per tx (the kernel shares its precomputed tx data across
-  the tx's inputs). The chain state sends a block's txs in chunks of
-  `chunk_size/0` to the node's shared executor (`Exnode.Validation.ScriptExec`);
-  `verify_all/3` is the standalone form (callers outside a node; `engine`
-  defaults to `Exnode.ScriptEngine.default/0`).
+  Every non-coinbase tx of a block is checked with the block's flags. The
+  kernel adapter shares its precomputed tx data across the tx's inputs. The
+  chain state sends a block's txs in chunks of `chunk_size/0` to the node's
+  shared executor (`Exnode.Validation.ScriptExec`), splitting large txs into
+  input ranges only when the engine supports them. `verify_all/3` is the
+  standalone form (callers outside a node; `engine` defaults to
+  `Exnode.ScriptEngine.default/0`).
 
   Outcomes are classified (`classify/1`), because only one of them proves
   anything about the block:
   * `:ok`, every input verified;
-  * `{:invalid, reason}`: the kernel ran the script and it failed. This is
-    Core's `block-script-verify-flag-failed` (the kernel does not expose the
-    ScriptError, so Core's ` (<ScriptErrorString>)` suffix cannot be
+  * `{:invalid, reason}`: the engine ran the script and it failed. This is
+    reported as `block-script-verify-flag-failed` (the kernel does not expose
+    the ScriptError, so Core's ` (<ScriptErrorString>)` suffix cannot be
     reproduced);
-  * `{:local, reason}`: the kernel could not run the check (a status error,
+  * `{:local, reason}`: the engine could not run the check (a status error,
     an argument it rejected, a tx it could not parse that exnode decoded).
     That is our bug or bad local data, never proof that a peer sent an
     invalid block: the chain state quarantines the block (as for a crash)
@@ -94,8 +95,8 @@ defmodule Exnode.Validation.Scripts do
   end
 
   @doc """
-  Classifies one `Exnode.ScriptEngine.verify_tx_all/3` result. `{:error, {i,
-  :invalid}}` is the only script failure; every other error is local.
+  Classifies one script-engine verification result. `{:error, {i, :invalid}}`
+  is the only script failure; every other error is local.
   """
   def classify(:ok), do: :ok
   def classify({:error, {_i, :invalid}}), do: {:invalid, "block-script-verify-flag-failed"}
@@ -146,7 +147,7 @@ defmodule Exnode.Validation.Scripts do
   end
 
   defmodule LocalError do
-    @moduledoc "A kernel API/status error: the check could not run (not a consensus failure)."
+    @moduledoc "An engine API/status error: the check could not run (not a consensus failure)."
     defexception [:reason]
     @impl true
     def message(%{reason: r}), do: "script check could not run: #{inspect(r)}"

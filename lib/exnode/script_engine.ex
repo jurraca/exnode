@@ -27,8 +27,8 @@ defmodule Exnode.ScriptEngine do
 
     * `:ok` — every input verified cleanly.
     * `{:error, {input_index, :invalid}}` — consensus/script verification
-      failure on `input_index`. This is the **only** error treated as proof
-      that a block or transaction is invalid.
+      failure on `input_index`. This is the script-failure result used by
+      block validation.
     * `{:error, {input_index, {:error, status}}}` or `{:error, reason}` —
       local/API error (bad arguments, unsupported flags, unparseable tx, etc.).
       Block validation quarantines the block rather than invalidating headers
