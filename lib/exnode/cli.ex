@@ -223,7 +223,7 @@ defmodule Exnode.CLI do
             if not Exnode.ScriptEngine.available?(engine) do
               fail(
                 "--script-engine libbitcoin-system: this build does not include it; " <>
-                  "run `make libbitcoin` and `mix compile` (README)"
+                  "run `make libbitcoin` and `mix compile` (docs/installation.md)"
               )
             end
 
