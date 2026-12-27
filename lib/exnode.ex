@@ -1,18 +1,8 @@
 defmodule Exnode do
   @moduledoc """
-  Documentation for `Exnode`.
+  Top-level namespace for exnode, an experimental Bitcoin full node written in Elixir/OTP.
+
+  Run a node with `mix exnode.node`. See `Mix.Tasks.Exnode.Node` for startup
+  options and the guides for installation, operation, and architecture.
   """
-
-  @doc """
-  Hello world.
-
-  ## Examples
-
-      iex> Exnode.hello()
-      :world
-
-  """
-  def hello do
-    :world
-  end
 end
