@@ -51,6 +51,12 @@ per-index single-writer query stores (`derived/filters/` and
 `derived/scripthash/`, each with its own `flush.lock` and quiescent snapshots
 taken between batches and on clean shutdown).
 
+Pending-body deletion has a separate durability boundary in split stores:
+canonical archive state is published first, then `staging_kv` rows are deleted
+with `sync: false` in both synchronous and asynchronous commits. Non-split stores
+include those deletions in the canonical batch. A clean boot reloads usable
+pending rows; `mix exnode.restore` wipes staging.
+
 `flush.lock` enforces a strict clean-close gate on each store: the lock is
 created and fsynced before opening the store and removed only after a clean,
 fault-free shutdown. After every canonical commit (or every `--snapshot-every`
@@ -59,10 +65,16 @@ quiescent RocksDB checkpoint (flushing memtables and hard-linking immutable
 SSTs) and rotates `snapshots/primary` and `snapshots/secondary` via atomic
 directory renames.
 
-Batching amortizes sync costs while allowing the active tip to lead the
-committed tip. See [Operation](operation.md) for pending-admission durability,
-dirty-store restoration, fault latching, and the limits of local snapshots as
-backups.
+Batching amortizes sync costs, but the active/committed gap is workload-dependent
+rather than a fixed batch-age delay. Size and age limits are not the only
+triggers: a synchronous commit occurs when no known header has more work than
+the active tip, including an equal-work best header on another branch, and when
+a reorg replacement strictly exceeds the work of the branch it left. Disconnects,
+validation failure or quarantine, halts, and orderly shutdown also have commit
+paths. Exact thresholds are documented in `Exnode.Chain.State`.
+
+See [Operation](operation.md) for pending-admission durability, dirty-store
+restoration, fault latching, and the limits of local snapshots as backups.
 
 ## Read contracts
 

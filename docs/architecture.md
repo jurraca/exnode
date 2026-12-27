@@ -50,8 +50,11 @@ The supervision layout is defined in `Exnode.Node`.
    Connected blocks accumulate in a batch, with the active tip potentially ahead
    of the durable tip.
 7. A commit syncs segment files, then writes one synced atomic RocksDB batch
-   containing indexes, archive metadata/tip and pending-body deletions. Recovery
-   truncates uncommitted segment tails and replays available pending bodies.
+   containing canonical indexes and archive metadata/tip. Non-split stores include
+   pending-body deletions in that batch; split stores delete staging rows
+   separately after canonical publication. Recovery truncates uncommitted segment
+   tails. A clean boot reloads usable pending bodies, while `mix exnode.restore`
+   wipes staging.
 8. Optional indexes follow the committed chain in their own processes. With
    `--shadow`, committed blocks and rejected-block verdicts are cross-checked
    against Core's engine; divergence halts connection by default.
@@ -65,10 +68,12 @@ scripts across up to eight provisional blocks. Later blocks can use earlier
 deltas, but cannot become active before their ancestors succeed.
 
 Jobs carry plan/body identities so obsolete results cannot publish into a new
-branch or body retry. This makes dependencies and rollback explicit without
-putting archive writes in every worker. The tradeoff is a serial preparation,
-append and commit path: more workers cannot eliminate those costs. The separate
-preparation engine/worker remains experimental; `:reference` is the default.
+branch or body retry. Short-lived workers can prepare archive append records
+while later blocks validate (`:archive_prep`, default `true`). Prepared records
+are checked against block identity and expected ids. Mismatches and ordinary
+worker errors fall back to inline archiving; storage faults keep their fatal
+path. Script and preparation work can overlap, but canonical activation and
+commit ordering remain centralized in ChainState.
 
 ## Resource limits follow real work lifetimes
 
@@ -107,11 +112,12 @@ operational meaning of these milestones.
 ## Prefetch is advisory, with an explicit validity window
 
 `Exnode.Chain.Prefetch` prepares bodies and committed prevout answers ahead of
-the owner. A result's archive epoch must still match when consumed; commits and
-disconnects advance the epoch. Speculative deltas, the live overlay and the batch
-retain precedence over committed answers. Cache hints may omit redundant reads,
-but an omitted key is unresolved and falls back normally if the cache no longer
-answers it.
+the owner. A result is usable when its archive epoch is unchanged, or when
+exactly one commit has occurred and revalidation drops every affected answer so
+the owner reads it again. Two commits or a disconnect make the result stale.
+Speculative deltas, the live overlay and the batch retain precedence over
+committed answers. Cache hints may omit redundant reads, but an omitted key is
+unresolved and falls back normally if the cache no longer answers it.
 
 This preserves correctness across commits/reorgs and worker failure. The cost
 is wasted work when results become stale: prefetch depth is a storage/workload

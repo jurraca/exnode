@@ -22,10 +22,20 @@ defmodule Exnode.Chain.State do
   `:batch_blocks` / `:batch_bytes`), when the oldest is `@batch_ms` old
   (`@batch_ms_behind` while the tip is at least `@near_tip_blocks` behind
   the best header, option `:near_tip_blocks`), when no header has more work
-  than the tip, when a reorg has overtaken the branch it left, before any
-  disconnect or rejection, and on shutdown. A block's
-  `pending` copy is deleted in the same KV batch that commits it, so a crash
-  loses nothing that cannot be reconnected from `pending`.
+  than the active tip (including an equal-work best header on another branch),
+  when a reorg replacement exceeds the work of the branch it left, before any
+  disconnect or rejection, on halt, and on orderly shutdown.
+
+  In a non-split store, a block's `pending` copy is deleted in the same
+  canonical KV batch that commits it. A split store publishes canonical archive
+  state first, then deletes `staging_kv` pending rows separately with
+  `sync: false`, in both synchronous and asynchronous commits. A clean boot
+  reloads usable pending rows; `mix exnode.restore` wipes staging.
+
+  Short-lived workers can prepare archive append records while later blocks
+  validate (`:archive_prep`, default `true`). Prepared records are checked
+  against block identity and expected ids. Mismatches and ordinary worker errors
+  fall back to inline archiving; storage faults retain their fatal path.
 
   Public ETS view (`Exnode.Chain.View`), quarantine & halt persistence
   (`Exnode.Chain.Quarantine`), and callback / periodic perf telemetry
