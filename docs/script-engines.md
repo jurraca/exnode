@@ -20,8 +20,8 @@ from the VM. libbitcoinkernel is distinct from the libbitcoin project.
 The engine is pluggable through `Exnode.ScriptEngine`:
 
 - `--script-engine kernel` is the default and uses libbitcoinkernel.
-- `--script-engine bitcoin-script` uses the pure-Elixir
-  `Exnode.ScriptEngine.BitcoinScript` interpreter instead.
+- `--script-engine bitcoin-script` uses the pure-Elixir `bitcoin_script`
+  interpreter through `Exnode.ScriptEngine.BitcoinScript`.
 - `--script-engine libbitcoin-system` uses
   `Exnode.ScriptEngine.LibbitcoinSystem`, which must be built first.
 
