@@ -44,11 +44,10 @@ downloaded again after restore.
 
 ## Quarantine and reconsideration
 
-A proven invalid block can invalidate descendants and affect its source peer. A
-kernel API error, worker exception or local processing bug is not that proof:
-the block is quarantined, its crash report and mark are persisted, and its header
-is not marked consensus-invalid. `mix exnode.reconsider` clears quarantine while
-the node is stopped once the cause has been addressed.
+Local processing failures follow the quarantine model described in
+[Architecture](architecture.md#local-failure-is-different-from-consensus-invalidity)
+rather than being treated as consensus invalidity. `mix exnode.reconsider`
+clears quarantine while the node is stopped once the cause has been addressed.
 
 Supervision provides scoped recovery where possible, not a guarantee that the
 entire node always stays up. Storage errors retain the fatal recovery path
