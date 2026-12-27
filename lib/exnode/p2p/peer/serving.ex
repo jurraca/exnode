@@ -23,13 +23,15 @@ defmodule Exnode.P2P.Peer.Serving do
   @getdata_tx_per_pass 1_000
 
   @doc """
-  Core `ProcessMessage` `GETHEADERS`. Answered during IBD too; an active
-  chain below the minimum chain work gets an empty headers message: the peer
-  would abort a sync from it, and silence would look like a stall.
+  Core `ProcessMessage` `GETHEADERS`. Answered during IBD too when header
+  serving is enabled. If the committed active tip is below the minimum chain
+  work, the peer gets an explicit empty headers message: it would abort a sync
+  from that tip, and silence would look like a stall.
 
-  Without a locator it asks for the header of the `hash_stop` block alone, and
-  gets no answer if that is not on the active chain. (Core also gives the
-  header of a recent stale block; as with getdata, exnode does not.)
+  Without a locator, only the header of the `hash_stop` block on the committed
+  active chain is requested. If that header is unavailable, no headers message
+  is sent; the low-work empty-response rule above takes precedence. Recent
+  stale blocks can be served directly, but are not added to `getheaders`.
   """
   def serve_getheaders(%Data{} = data, %{locator: loc, hash_stop: stop}) do
     if length(loc) > Message.max_locator_sz() do

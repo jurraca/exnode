@@ -15,6 +15,13 @@ transport. `--no-v2transport` disables BIP324. The default script engine is
 Core's libbitcoinkernel; see [Script engines](script-engines.md) for the
 alternative engines and their different implementation boundaries.
 
+## Peer protocol differences
+
+Exnode does not advertise `NODE_BLOOM` or serve BIP37 filtered blocks. A peer
+that sends `mempool`, `filterload`, `filteradd`, or `filterclear` is
+disconnected, including during IBD. This is separate from optional BIP157
+compact-filter serving with `--peerblockfilters`.
+
 ## Consensus rules and mempool policy have separate boundaries
 
 The cluster mempool implements replacement, fee/size limits, relay and eviction

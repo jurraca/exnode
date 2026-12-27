@@ -18,6 +18,27 @@ chain-synced while its address history is still catching up. See
 [Architecture](architecture.md) for the stored, active, committed, and
 index-ready distinctions.
 
+## Peer timeouts and block serving
+
+`--peertimeout <seconds>` (default `60`) bounds the version handshake and the
+initial exchange of messages on a new connection. It is not a continuing
+inactivity timeout: later send/receive, ping, and paused-buffer checks use
+separate 20-minute timeouts. See the
+[CLI reference](reference/cli.md#peers-and-serving).
+
+Block announcements and `getheaders` responses use the committed, servable
+active chain. An active but uncommitted tip is not announced or served yet.
+`getheaders` is answered during IBD by default (`--no-serve-headers` disables
+it) and does not switch to a higher-work header-only fork. If the committed tip
+is below the chain's minimum work, exnode returns an explicit empty `headers`
+response.
+
+After a reorg, a recently connected stale block can still be fetched directly
+when both its header-time age and proof-equivalent work age relative to the
+best header are under 30 days, unless it has failed or its witness data was
+pruned. Never-connected forks are not served, and this exception does not
+change `getheaders` responses.
+
 ## Crash recovery and storage faults
 
 After a crash or power loss, the node refuses to open a dirty store directly.

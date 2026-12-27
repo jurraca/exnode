@@ -12,6 +12,11 @@ defmodule Exnode.P2P.Peer do
   `-maxsendbuffer` accounting live in `Exnode.P2P.Peer.Conn` and
   `Exnode.P2P.Peer.Writer`.
 
+  Exnode never offers `NODE_BLOOM`. After the handshake, including during IBD,
+  `mempool`, `filterload`, `filteradd` and `filterclear` stop the peer with
+  `:bloom_not_offered`. This is a direct disconnect, not a `{:misbehaving, _}`
+  exit, and does not discourage the address.
+
   States:
     * `:connecting` — outbound peer dialling `{host, port}`.
     * `:awaiting_socket` — inbound peer waiting for `{:socket_ready, sock}`.
@@ -121,7 +126,9 @@ defmodule Exnode.P2P.Peer do
   @doc """
   Seconds a new connection has to finish the version handshake and to send
   and receive a first message, unless the node's `:peer_connect_timeout_s`
-  says otherwise (Core `-peertimeout`).
+  says otherwise (Core `-peertimeout`). The default is 60 seconds. This initial
+  deadline does not replace the separate later send/receive, ping and
+  paused-buffer timeouts.
   """
   def default_connect_timeout_s, do: @default_connect_timeout_s
 
