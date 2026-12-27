@@ -4,13 +4,9 @@ A Bitcoin full node written in Elixir/OTP.
 
 > **Status: experimental. Do not use it in production.**
 
-## How it works
+## About
 
-The node is an OTP supervision tree whose restart boundaries follow component
-ownership and dependencies. `Exnode.Chain.State` is the sole writer of the
-archive, while block and mempool verification share script workers. Native code
-loaded into the VM shares its address space. See [Architecture](docs/architecture.md)
-for the supervision tree, block flow, validation pipeline, and resource limits.
+`exnode` is a Bitcoin node: it downloads and validates Bitcoin blocks, selects the chain with the most proof of work, and maintains the mempool and historical chain data. It relays blocks and transactions and exposes chain data to applications through JSON-RPC and REST interfaces. Elixir/OTP coordinates networking, validation, storage, script execution, and optional indexes. [Architecture](docs/architecture.md) explains how these components fit together.
 
 exnode keeps chain history in append-only segments and RocksDB indexes rather
 than Core's separate raw-block, undo, and UTXO databases. See
@@ -29,6 +25,8 @@ pinned Bitcoin Core v32.1 checkout. A Docker-based reproducible Linux release
 build is also provided. See [Installation](docs/installation.md) for the exact
 build commands, optional interoperability and script-engine dependencies, and
 release contents.
+
+Elixir 1.20 and OTP 29 are recommended.
 
 ## Basic usage
 
