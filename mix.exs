@@ -41,8 +41,63 @@ defmodule Exnode.MixProject do
       make_clean: ["clean"],
       elixirc_paths: elixirc_paths(Mix.env()),
       test_coverage: test_coverage(),
+      docs: docs(),
       deps: deps(),
       releases: releases()
+    ]
+  end
+
+  defp docs do
+    [
+      main: "readme",
+      extras: [
+        "README.md",
+        "LICENSE",
+        "docs/installation.md",
+        "docs/getting-started.md",
+        "docs/operation.md",
+        "docs/architecture.md",
+        "docs/storage.md",
+        "docs/script-engines.md",
+        "docs/compatibility.md",
+        "docs/reference/cli.md",
+        "docs/reference/rpc.md",
+        "docs/reference/rest.md",
+        "docs/development/testing.md",
+        "docs/development/fuzzing-and-vectors.md",
+        "docs/development/contributing.md"
+      ],
+      groups_for_extras: [
+        "Get started": ~r/^docs\/(installation|getting-started|operation)\.md$/,
+        Design: ~r/^docs\/(architecture|storage|script-engines)\.md$/,
+        Reference: ~r/^docs\/(compatibility\.md|reference\/)/,
+        Development: ~r/^docs\/development\//
+      ],
+      groups_for_modules: [
+        "Node runtime": [
+          Exnode,
+          Exnode.Application,
+          Exnode.CLI,
+          Exnode.ChainParams,
+          Exnode.ChainParams.FixedSeeds,
+          Exnode.ChainParams.SeedParser,
+          Exnode.Clock,
+          Exnode.FdBudget,
+          Exnode.Node,
+          Exnode.Node.Handles,
+          Exnode.Node.Runtime
+        ],
+        "Script engines and validation":
+          ~r/^Exnode\.(Script|ScriptEngine|Kernel|Shadow|Consensus|Validation)(\.|$)/,
+        "Chain and bulk sync": ~r/^Exnode\.(Chain|BulkIBD)(\.|$)/,
+        "Storage and indexes": ~r/^Exnode\.(Archive|Store|Index)(\.|$)/,
+        "Mempool and transaction relay": ~r/^Exnode\.(Mempool|P2P\.TxRelay)(\.|$)/,
+        Networking: ~r/^Exnode\.P2P(\.|$)/,
+        "RPC and REST": ~r/^Exnode\.(RPC|REST|Rest)(\.|$)/,
+        "Replay and utilities":
+          ~r/^Exnode\.(Replay|Address|BlockFilter|Codec|Crypto|Util|StorageError)(\.|$)/,
+        "Mix tasks": ~r/^Mix\.Tasks\.Exnode(\.|$)/
+      ]
     ]
   end
 
@@ -104,7 +159,8 @@ defmodule Exnode.MixProject do
       # alternative to libbitcoinkernel. BITCOIN_SCRIPT_PATH builds against a
       # local checkout instead of the pinned commit.
       bitcoin_script_dep(System.get_env("BITCOIN_SCRIPT_PATH")),
-      {:stream_data, "~> 1.1", only: [:dev, :test]}
+      {:stream_data, "~> 1.1", only: [:dev, :test]},
+      {:ex_doc, "~> 0.40", only: :dev, runtime: false}
     ]
   end
 end

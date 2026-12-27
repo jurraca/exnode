@@ -29,7 +29,6 @@ exnode-*.tar
 /native/**/*.o
 /data/
 /compile_flags.txt
-/docs/
 /dist/
 /.cache/
 /formal/lean/.lake/
