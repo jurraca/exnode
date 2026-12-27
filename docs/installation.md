@@ -3,7 +3,7 @@
 ## Build from source
 
 Requirements: Erlang/OTP 28 and Elixir 1.19 (pinned in `.tool-versions`;
-mise or asdf), CMake and a C compiler, and optionally `liblz4-dev`
+mise or asdf), CMake, a C compiler, Git, and optionally `liblz4-dev`
 (RocksDB compression).
 
 Bitcoin Core v32.1 is not part of this repository. The build, several tests
@@ -34,6 +34,19 @@ mix deps.get
 mix compile        # also builds the NIFs (Makefile, via elixir_make)
 ```
 
+### Pure-Elixir script engine dependency
+
+`bitcoin_script` is an unconditional Git dependency, pinned in `mix.lock`, so
+Git is required even when the node uses another script engine. It supplies
+`BitcoinScript.Verifier` and the interpreter used by `--script-engine
+bitcoin-script`; `Exnode.ScriptEngine.BitcoinScript` is exnode's adapter around
+it. Set `BITCOIN_SCRIPT_PATH=/path/to/checkout` when running Mix to use a local
+checkout instead of the pinned Git dependency.
+
+The release build environment includes Git for fetching this dependency, and
+the resulting tarball includes the pure-Elixir engine. The optional
+libbitcoin-system engine remains excluded.
+
 ### Optional libbitcoin-system script engine
 
 This engine is optional and is selected with `--script-engine
@@ -58,9 +71,10 @@ for both commands, e.g. `export LIBBITCOIN_SECP=native`.
 
 libbitcoin allocates in `noexcept` code: running out of memory during a script
 check terminates the VM. libbitcoin-system is licensed under the AGPL v3 with an
-additional permission (its `COPYING`), not under exnode's license, and the release
-tarball does not include it. See [Script engines](script-engines.md) for the
-engine choices and their trust boundaries.
+additional permission (its `COPYING`), not under exnode's license. The release
+tarball does not include it, and startup refuses this engine when its NIF is
+unavailable. See [Script engines](script-engines.md) for the engine choices and
+their trust boundaries.
 
 ## Reproducible release
 
@@ -76,9 +90,9 @@ cat dist/SHA256SUMS                                 # compare with other builder
 
 Every input is pinned (`contrib/release/Dockerfile`): the Debian bookworm
 image by digest, its packages by snapshot.debian.org date, and the Erlang/OTP,
-Elixir, Hex, rebar3 and Bitcoin Core v32.1 sources by hash; Hex packages by
-`mix.lock`. The build uses fixed paths and takes its time stamps from the
-commit (`SOURCE_DATE_EPOCH`). The `Reproducible release` workflow builds each
+Elixir, Hex, rebar3 and Bitcoin Core v32.1 sources by hash; Hex and Git
+dependencies by `mix.lock`. The build uses fixed paths and takes its time stamps
+from the commit (`SOURCE_DATE_EPOCH`). The `Reproducible release` workflow builds each
 change twice on separate runners and fails if the outputs differ.
 
 The tarball needs glibc 2.36 or later (Debian 12, Ubuntu 23.04) and

@@ -44,7 +44,8 @@ downloaded again after restore.
 
 ## Quarantine and reconsideration
 
-Local processing failures follow the quarantine model described in
+Local processing failures during block validation follow the quarantine model
+described in
 [Architecture](architecture.md#local-failure-is-different-from-consensus-invalidity)
 rather than being treated as consensus invalidity. `mix exnode.reconsider`
 clears quarantine while the node is stopped once the cause has been addressed.
@@ -55,13 +56,14 @@ described above rather than being treated as consensus invalidity.
 
 ## Shadow validation and divergence
 
-With `--shadow`, a separate OS process runs Core's full chainstate engine and
-cross-checks connected and rejected verdicts and tips. Its queue applies
-backpressure and divergences halt connection by default. This checks exnode's
-surrounding consensus implementation, but it shares Core's script engine and
-adds its own storage and validation cost; it is not an independent
-cryptographic implementation. See [Script engines](script-engines.md) for the
-relationship between shadow validation and the selected script engine.
+With `--shadow`, a separate OS process always runs Core's full chainstate engine
+and cross-checks connected and rejected verdicts and tips, regardless of the
+selected `Exnode.ScriptEngine`. Its queue applies backpressure and divergences
+halt connection by default. With the default `kernel`, the node and shadow share
+Core's script engine, so this is not an independent script implementation. With
+`bitcoin-script` or `libbitcoin-system`, shadow supplies a differential Core
+script verdict. Every mode adds its own storage and validation cost. See
+[Script engines](script-engines.md) for the engine relationship.
 
 ## Service exposure
 

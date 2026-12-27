@@ -9,7 +9,7 @@ group of processes) with its own restart policy:
 Node (rest_for_one)
 ├─ Shadow.Monitor         optional: Core's engine in a separate OS process, cross-checks every block
 ├─ Headers                header tree, proof of work, headers presync (anti-DoS)
-├─ ScriptExec             shared native script workers for blocks and the mempool
+├─ ScriptExec             bounded script workers for blocks and the mempool
 ├─ ChainState             the only writer of the archive; picks the best chain, connects and disconnects blocks
 ├─ Relay                  MempoolVerify, Mempool (cluster mempool), TxRelay
 ├─ P2P                    AddrMan, SyncState, BlockDownload, BlockServing,
@@ -41,9 +41,10 @@ The supervision layout is defined in `Exnode.Node`.
    During IBD it replies before activation finishes, so downloads can continue.
 5. A persistent activation plan performs contextual/non-script checks in order,
    using earlier provisional blocks' coin-view deltas. Prevout prefetch overlaps
-   this work. Script jobs go to **ScriptExec**, which calls the configured script
-   engine (libbitcoinkernel by default) on dirty CPU schedulers; scripts from
-   several blocks can overlap.
+   this work. Script jobs go to the bounded **ScriptExec** pool, which calls the
+   configured engine. Native engines use dirty CPU schedulers; `bitcoin-script`
+   executes Elixir in the worker processes. Scripts from several blocks can
+   overlap.
 6. Only the successful prefix validated under the configured mode is retired
    into the archive. A failing ancestor discards dependent speculative results.
    Connected blocks accumulate in a batch, with the active tip potentially ahead
@@ -79,10 +80,10 @@ at once. These are separate budgets, not a single hard limit on total process
 memory.
 
 Cancelling a block does not stop an executing dirty NIF. Queued work can be
-dropped, but running work retains its slot until native execution returns.
-Restart/shutdown handling follows that lifetime. Startup also uses a
-file-descriptor budget in `Exnode.FdBudget` for peers, archive readers and
-RocksDB table files, fitting the store's open-file allowance to the OS limit.
+dropped, but running native work retains its slot until native execution
+returns. Startup also uses a file-descriptor budget in `Exnode.FdBudget` for
+peers, archive readers and RocksDB table files, fitting the store's open-file
+allowance to the OS limit.
 
 Large batches are an allocation concern as well as an I/O concern. Spend and
 txindex operations are packed into binaries in memory and expanded at the KV
@@ -119,10 +120,10 @@ tuning parameter, not a guaranteed speedup. `--prefetch 0` disables it. The
 
 ## Local failure is different from consensus invalidity
 
-A proven invalid block can invalidate descendants and affect its source peer. A
-kernel API error, worker exception or local processing bug is not that proof:
-the block is quarantined, its crash report and mark are persisted, and its header
-is not marked consensus-invalid.
+During block validation, a proven invalid block can invalidate descendants and
+affect its source peer. An engine API error, worker exception or local
+processing bug is not that proof: the block is quarantined, its crash report and
+mark are persisted, and its header is not marked consensus-invalid.
 
 Storage errors keep the fatal recovery path rather than becoming consensus
 invalidity. See [Operation](operation.md) for quarantine reconsideration,
